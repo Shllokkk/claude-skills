@@ -1,8 +1,8 @@
 ---
 name: review-gate
 description: >-
-  Problem, root-cause and scope gate for reviewing a Frappe/ERPNext diff or PR, run
-  together with frappe-code-review (which owns the technical checklist). Covers: is the
+  Problem, root-cause and scope gate for reviewing a Frappe/ERPNext diff or PR; the
+  technical checklist runs as an independent frappe-code-review subagent pass. Covers: is the
   problem clear, does the fix hit the root cause or patch a symptom, could it be smaller or
   split, does it need a test, an independent second-reviewer pass, and a verdict. Use
   whenever reviewing a diff, a fix or a PR — "review the diff", "review PR 63855", "review
@@ -16,11 +16,12 @@ A review protects the codebase from workarounds, bloat and code nobody can read 
 year. A change earns approval by fixing a real, understood problem at its root, with the
 least code that does it.
 
-**First step: invoke `frappe-code-review` via the Skill tool** if it isn't already loaded
-this turn — don't wait to be asked; the review isn't complete without it. This skill
-judges *whether the change is the right change*; `frappe-code-review` judges correctness,
-security, performance, concurrency, compatibility, patches and error messages. Don't
-repeat its checklist here.
+This skill judges *whether the change is the right change* — problem, root cause, scope.
+The technical checklist (correctness, security, performance, concurrency, compatibility,
+patches, error messages) is **not run here**: the independent pass in step 5 loads
+`frappe-code-review` in a fresh subagent, so the checklist is applied by eyes that didn't
+write or justify the diff. **Don't load `frappe-code-review` in this session** — keep this
+context unanchored for the root-cause judgment.
 
 ## Input
 
@@ -79,19 +80,20 @@ In this order — the first items decide the verdict:
    existing case; one-line comments, short PR body — judge against `dev-workflow`. An
    edited existing assertion needs a reason: it may mean real behaviour broke.
 
-## 5. Independent pass
+## 5. Technical pass (independent)
 
-Spawn **one** subagent (Agent tool, `general-purpose`) with a fresh context. Give it the
-diff command and the one-line problem — **not your findings**, so it looks independently:
+Spawn **one** subagent (Agent tool, `general-purpose`) with a fresh context — it runs the
+full technical checklist, unanchored. Give it the diff command and the one-line problem
+only, **not your findings**:
 
 ```
 Read-only review. Do not edit files, commit, push or comment.
+Load the `frappe-code-review` skill via the Skill tool and apply its checklist to this diff.
 Repo: <path>. Diff: <git diff command or gh pr diff <n> --repo <repo>>
 The change claims to fix: <one-line problem>
-Find bugs, missed edge cases, workarounds instead of root-cause fixes, missing permission
-checks, N+1 queries, framework overrides, client-only validation and unnecessary code.
-For each: file:line, a concrete failure scenario reachable through normal Desk/API use,
-and the fix. If nothing is real, say "no findings".
+Beyond the checklist, flag workarounds that mask the symptom instead of fixing the root cause.
+For each finding: file:line, a concrete failure scenario reachable through normal Desk/API
+use, and the fix. If nothing is real, say "no findings".
 ```
 
 Wait for its result. Validate every finding by reading the code; drop the wrong, out of
@@ -99,7 +101,7 @@ scope and unreachable ones (`dev-workflow` reachability baseline). Valid ones jo
 
 ## 6. Verdict and report
 
-Merge this skill's findings with `frappe-code-review`'s into one list.
+Merge this skill's findings with the subagent's technical findings into one list.
 
 - **Approve** — problem confirmed, fixed at the root, only nits left.
 - **Request changes** — problem unclear, wrong branch, or any of items 1–4 or a
@@ -125,8 +127,8 @@ Cap each list at 5; merge or drop the weakest. Keep the report short.
 
 ## 7. Act
 
-- **Own diff:** fix the valid findings, then re-run both skills on the new diff; loop
-  until clean.
+- **Own diff:** fix the valid findings, then re-run this skill on the new diff (which
+  re-spawns the step-5 technical pass); loop until clean.
 - **Someone else's PR:** add a draft review — short, direct, one point per comment, says
   what to change, no praise padding, no mention of AI. Ask "Post this review?" and post
   only on a clear yes: inline comments via `gh api repos/<repo>/pulls/<n>/reviews` with
