@@ -19,6 +19,11 @@ The hard rules and skill routing live in CLAUDE.md (some hook-enforced); this sk
 - Check every app's branch in the bench: `for app in apps/*/; do echo "$app: $(git -C $app branch --show-current 2>/dev/null)"; done`
 - Branch names are plain kebab-case, no `fix/`/`feat/` prefix. Before branching off a
   `version-x-hotfix`, `git pull upstream version-x-hotfix` so you start from current code.
+- **Parallel sessions branch into a worktree** outside `apps/` (bench treats every `apps/`
+  dir as an app): `git -C apps/<app> fetch upstream && git -C apps/<app> worktree add -b <branch> ~/Developer/wt/<app>-<issue> upstream/<line>`.
+  The user reviews by opening that folder in VS Code. For deeper testing in the main
+  checkout (desk, JS, background jobs), free the branch (`git -C <worktree> switch --detach`)
+  and switch `apps/<app>` to it. After merge: `git -C apps/<app> worktree remove <worktree>`.
 - To work on an existing PR (conflicts, bot findings, a Mergify backport): `gh pr checkout <n>`
   in the bench matching the PR's **target** branch, and stay on the branch gh creates.
 
@@ -52,10 +57,13 @@ The hard rules and skill routing live in CLAUDE.md (some hook-enforced); this sk
 - Add or alter a test **only if needed**; it must fail without the fix. Prefer altering an
   existing case over adding one. Backend business logic only — no framework behaviour.
   Fix + its test go in the same commit.
-- **Where to run:** `testsite.localhost` (develop bench) is the user's hands-on site — no
-  `run-tests` there unless asked; verify with a rolled-back call instead.
-  `v16test.localhost` / `v15test.localhost` are test sites: run the touched modules
-  (`bench --site <site> run-tests --module <module>`). Confirm names with `ls sites/`.
+- **Where to run:** the touched modules (`bench --site <site> run-tests --module <module>`).
+  Develop bench: `testsite.localhost` and `test.localhost` are a shared queue, one run per
+  site — take whichever is free (`pgrep -f "site <site> run-tests"` prints nothing), else
+  wait and retry. Version benches: `v16test.localhost` / `v15test.localhost`. Confirm
+  names with `ls sites/`.
+- **From a worktree,** prefix the run with `PYTHONPATH=<worktree>` so it loads the
+  worktree's code; after a schema change, `migrate` the same way first.
 - A failure that predates the change (e.g. a missing-migration column) is not ours — check
   it against the base branch and say so.
 
