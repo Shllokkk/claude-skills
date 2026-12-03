@@ -15,6 +15,11 @@ description: >-
 
 # Support ticket workflow
 
+**Queue mode (parent) — only when asked to handle all open tickets.** One-time dispatch:
+list the user's open assigned tickets via `frappectl` and spawn one child session per
+ticket (titled by number); don't work them yourself. Each child runs the flow below on its
+single ticket and must not spawn further. Mechanics → `dev-workflow`.
+
 Input: either a ticket number (pull the issue + email chain via `frappectl`) or a pasted issue description. Also pull attachments like images, xlsx/csv files and ignore videos.
 
 **If the prompt contains a ticket number, rename the session to that number** (`set_session_title`) before doing anything else.
